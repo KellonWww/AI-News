@@ -99,6 +99,7 @@ let savedOnly = false;
 let limit = 12;
 let loading = false;
 let toastTimeout: ReturnType<typeof setTimeout> | undefined;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let dateFormat = new Intl.DateTimeFormat(locale(), {
   timeZone: 'Asia/Shanghai',
   month: '2-digit',
@@ -168,6 +169,18 @@ function syncSaved() {
     b.classList.toggle('active', savedOnly);
     b.setAttribute('aria-pressed', String(savedOnly));
   });
+}
+function syncSaveButtons(id: string) {
+  const active = saved.has(id);
+  const title = feed?.items.find((item) => item.id === id)?.title ?? '';
+  const label = (active ? ui('取消收藏：') : ui('收藏：')) + title;
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-action="save"][data-id="' + CSS.escape(id) + '"]')
+    .forEach((button) => {
+      button.classList.toggle('is-saved', active);
+      button.setAttribute('aria-pressed', String(active));
+      button.setAttribute('aria-label', label);
+    });
 }
 function renderTabs() {
   get('#categories').innerHTML = [['all', '全部'] as const, ...Object.entries(labels)]
@@ -683,6 +696,7 @@ async function load() {
   }
 }
 function reset() {
+  clearTimeout(searchTimer);
   category = 'all';
   query = '';
   tag = '';
@@ -787,13 +801,18 @@ document.addEventListener('click', (event) => {
       if (saved.has(id)) saved.delete(id);
       else saved.add(id);
       const persisted = writeStorage('signal-saved', JSON.stringify([...saved]));
-      renderHighlights();
-      renderResults();
-      document
-        .querySelector<HTMLButtonElement>(
-          saveScope + ' [data-action="save"][data-id="' + CSS.escape(id) + '"]',
-        )
-        ?.focus({ preventScroll: true });
+      if (savedOnly) {
+        renderHighlights();
+        renderResults();
+        document
+          .querySelector<HTMLButtonElement>(
+            saveScope + ' [data-action="save"][data-id="' + CSS.escape(id) + '"]',
+          )
+          ?.focus({ preventScroll: true });
+      } else {
+        syncSaved();
+        syncSaveButtons(id);
+      }
       toast(
         persisted
           ? saved.has(id)
@@ -836,12 +855,18 @@ for (const selector of ['#search', '#search-modal-input']) {
     query = (event.target as HTMLInputElement).value;
     get<HTMLInputElement>('#search').value = query;
     get<HTMLInputElement>('#search-modal-input').value = query;
-    limit = 12;
-    renderResults();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      limit = 12;
+      renderResults();
+    }, 120);
   });
 }
 get<HTMLFormElement>('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
+  clearTimeout(searchTimer);
+  limit = 12;
+  renderResults();
   get<HTMLDialogElement>('#search-dialog').close();
   scrollToDiscover();
   get<HTMLInputElement>('#search').focus({ preventScroll: true });

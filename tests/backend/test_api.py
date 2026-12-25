@@ -296,7 +296,7 @@ class TestSync:
         import collector as collector
 
         monkeypatch.setattr(collector, 'run_collection',
-                            lambda env, only=None, allow_cursor=True: _ok_status())
+                            lambda env, only=None, allow_cursor=True, manual=False: _ok_status())
         resp = run(api.handle_api(req('POST', '/api/sync', headers={'x-admin-token': 'admintoken'}),
                                   make_env(d1)))
         assert resp['status'] == 200

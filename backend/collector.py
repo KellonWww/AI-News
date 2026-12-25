@@ -613,10 +613,13 @@ async def collect_source(env, source, now):
         ids = parse_json(await fetch_text(source['url']))
         if not isinstance(ids, list) or not ids or any(type(i) is not int or not 0 < i <= 9007199254740991 for i in ids):
             raise ValueError('Hacker News 榜单无效')
-        records = []
-        # At most 39 subrequests including retries; failure retains the old source snapshot.
-        for rid in list(dict.fromkeys(ids))[:12]:
-            records.append(parse_json(await fetch_text('https://hacker-news.firebaseio.com/v0/item/' + str(rid) + '.json')))
+        # Fetch the top 12 details concurrently (≤39 subrequests incl. retries); any failure retains old rows.
+        item_urls = [
+            'https://hacker-news.firebaseio.com/v0/item/' + str(rid) + '.json'
+            for rid in list(dict.fromkeys(ids))[:12]
+        ]
+        payloads = await asyncio.gather(*(fetch_text(url) for url in item_urls))
+        records = [parse_json(item_text) for item_text in payloads]
         return normalize_community(records, source, now)
     text = await fetch_text(source['url'], _collect_headers(source, env))
     kind = source['kind']
@@ -707,9 +710,10 @@ async def _run_collection(env, only=None, allow_cursor=True, now_ms=None, manual
         await db_batch(
             env,
             [
-                # Global 500-item cap: drop the oldest tail, then refresh counts.
+                # Global 500-item cap: drop the oldest tail, then purge orphaned favorites and refresh counts.
                 ('DELETE FROM items WHERE id IN (SELECT id FROM items '
                  'ORDER BY item_ts DESC, rank_score DESC, id LIMIT -1 OFFSET 500)', ()),
+                ('DELETE FROM favorites WHERE item_id NOT IN (SELECT id FROM items)', ()),
                 ('UPDATE sources SET item_count = (SELECT COUNT(*) FROM items WHERE source_id = sources.id)', ()),
             ],
         )

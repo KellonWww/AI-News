@@ -217,8 +217,8 @@ export const english: Record<string, string> = {
   添加关注标签: 'Add a followed tag',
   '例如 ChatGPT、DeepSeek': 'For example: ChatGPT, DeepSeek',
   关注: 'Follow',
-  '收藏仅在当前资讯快照内展示；旧资讯 ID 会保留，但暂不提供历史全文归档。关注标签用于快速筛选，不发送邮件或通知。':
-    'Saved stories appear within the current snapshot. Older IDs are retained, but full-text archives are not available. Followed tags are shortcuts, not email or notification subscriptions.',
+  '收藏仅在当前资讯快照内展示；超出 500 条滚动库存的旧条目会自动清理并释放额度。关注标签用于快速筛选，不发送邮件或通知。':
+    'Saved stories appear within the current snapshot. Items pruned past the 500-story cap are cleared automatically to free quota. Followed tags are shortcuts, not email or notification subscriptions.',
   退出登录: 'Sign out',
   '账号请求失败，请稍后重试。': 'Account request failed. Please try again.',
   '连接失败。': 'Connection failed.',

@@ -10,6 +10,7 @@ import {
   mergeResults,
   deduplicate,
   fetchText,
+  sourceCooldowns,
   MAX_BYTES,
 } from '../scripts/collector-core.mjs';
 const now = '2026-10-03T00:23:00.000Z';
@@ -274,6 +275,7 @@ test('fetch retries transient HTTP failures with a bounded backoff', async () =>
   assert.deepEqual(delays, [500, 1000]);
 });
 test('permanent failures and long Retry-After do not hammer the source', async () => {
+  sourceCooldowns.clear();
   for (const response of [
     new Response('no', { status: 404 }),
     new Response('rate limited', { status: 429, headers: { 'retry-after': '120' } }),
@@ -290,20 +292,24 @@ test('permanent failures and long Retry-After do not hammer the source', async (
     );
     assert.equal(calls, 1);
   }
+  assert.equal(sourceCooldowns.get('example.com')?.status, 429);
+  sourceCooldowns.clear();
 });
-test('429 honors a short Retry-After before retrying', async () => {
+test('503 honors a short Retry-After before retrying', async () => {
+  sourceCooldowns.clear();
   let calls = 0;
   const waits = [];
   await fetchText('https://example.com', {
     fetchImpl: async () =>
       ++calls === 1
-        ? new Response('slow', { status: 429, headers: { 'retry-after': '2' } })
+        ? new Response('slow', { status: 503, headers: { 'retry-after': '2' } })
         : new Response('ok'),
     sleepImpl: async (ms) => waits.push(ms),
   });
   assert.deepEqual(waits, [2000]);
 });
 test('oversized streams and content-length are rejected', async () => {
+  sourceCooldowns.clear();
   for (const response of [
     new Response('x', { headers: { 'content-length': String(MAX_BYTES + 1) } }),
     new Response('x'.repeat(MAX_BYTES + 1)),

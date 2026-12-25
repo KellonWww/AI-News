@@ -110,7 +110,7 @@ export function initAccount(hooks: Hooks) {
         '</div><form id="tag-form" class="account-input-row"><label class="sr-only" for="follow-tag">添加关注标签</label><input id="follow-tag" name="tag" maxlength="40" placeholder="例如 ChatGPT、DeepSeek" required><button class="secondary-button" type="submit">关注</button></form></section>',
       ) +
       ui(
-        '<p class="account-privacy">收藏仅在当前资讯快照内展示；旧资讯 ID 会保留，但暂不提供历史全文归档。关注标签用于快速筛选，不发送邮件或通知。</p><button class="text-link account-logout" data-account="logout">退出登录</button>',
+        '<p class="account-privacy">收藏仅在当前资讯快照内展示；超出 500 条滚动库存的旧条目会自动清理并释放额度。关注标签用于快速筛选，不发送邮件或通知。</p><button class="text-link account-logout" data-account="logout">退出登录</button>',
       );
     content.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
       el.disabled = busy;

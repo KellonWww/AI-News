@@ -37,11 +37,12 @@ async def login(env, profile, session_hash, csrf):
                 'ON CONFLICT(github_id) DO UPDATE SET login = excluded.login',
                 (github_id, profile['login'], profile['name'], now),
             ),
-            ('DELETE FROM sessions WHERE expires_at < ?', (now,)),
+            ('DELETE FROM sessions WHERE (typeof(expires_at) = \'integer\' AND expires_at < ?) '
+             'OR (typeof(expires_at) = \'text\' AND expires_at < ?)', (now_ms, now)),
             (
                 'INSERT INTO sessions (token_hash, github_id, csrf, created_at, expires_at, '
                 'window_start, writes_count) VALUES (?, ?, ?, ?, ?, ?, 0)',
-                (session_hash, github_id, csrf, now, now_iso(now_ms + SESSION_MS), now_ms),
+                (session_hash, github_id, csrf, now, now_ms + SESSION_MS, now_ms),
             ),
             # Keep the newest MAX_SESSIONS sessions (DO sliced the tail of the list).
             (
@@ -56,10 +57,13 @@ async def login(env, profile, session_hash, csrf):
 
 
 async def _session(env, github_id, session_hash, now_ms):
+    # Accept legacy ISO-text rows alongside epoch-ms integers until old 7-day sessions age out.
     return await db_first(
         env,
-        'SELECT * FROM sessions WHERE token_hash = ? AND github_id = ? AND expires_at > ?',
-        (session_hash, github_id, now_iso(now_ms)),
+        "SELECT * FROM sessions WHERE token_hash = ? AND github_id = ? AND ("
+        "(typeof(expires_at) = 'integer' AND expires_at > ?) OR "
+        "(typeof(expires_at) = 'text' AND expires_at > ?))",
+        (session_hash, github_id, now_ms, now_iso(now_ms)),
     )
 
 

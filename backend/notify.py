@@ -270,9 +270,33 @@ async def send_daily_report(env, now_ms=None):
     except ValueError:
         note = None
 
-    # 关注命中 — single-user site: the whole followed_tags table is one person.
+    # 关注命中 — prefer explicit MAIL_GITHUB_ID so multi-user logins never leak into personal mail.
     followed = None
-    tags = [row['tag'] for row in await db_all(env, 'SELECT tag FROM followed_tags')]
+    owner_id = env_get(env, 'MAIL_GITHUB_ID')
+    if owner_id:
+        try:
+            owner_key = int(owner_id)
+        except ValueError:
+            print('notify alert: invalid MAIL_GITHUB_ID; skipping followed tags')
+            tags = []
+        else:
+            tags = [
+                row['tag']
+                for row in await db_all(env, 'SELECT tag FROM followed_tags WHERE github_id = ?', (owner_key,))
+            ]
+    else:
+        owners = await db_all(env, 'SELECT DISTINCT github_id FROM followed_tags LIMIT 2')
+        if len(owners) == 1:
+            tags = [
+                row['tag']
+                for row in await db_all(
+                    env, 'SELECT tag FROM followed_tags WHERE github_id = ?', (owners[0]['github_id'],)
+                )
+            ]
+        else:
+            if len(owners) > 1:
+                print('notify alert: multiple users follow tags; set MAIL_GITHUB_ID to scope digest')
+            tags = []
     if tags:
         followed = [
             {'title': row['title'], 'url': row['url'], 'sourceName': row['source_name']}
